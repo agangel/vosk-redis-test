@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Vosk 실시간 음성-텍스트 변환</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: #b2c7d9;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            /* 화면 높이에 맞춰 조정 */
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .main-container {
+            display: flex;
+            gap: 20px;
+            /* 대화창 사이의 간격 */
+            flex-wrap: wrap;
+            /* 화면이 작아지면 자동으로 줄 바꿈 */
+            justify-content: center;
+            width: 100%;
+        }
+
+        .chat-container {
+            width: 100%;
+            max-width: 380px;
+            height: 600px;
+            /* 고정된 높이 */
+            background-color: #ffffff;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chat-header {
+            background-color: #f7f7f7;
+            padding: 15px;
+            font-weight: bold;
+            text-align: center;
+            border-bottom: 1px solid #e5e5e5;
+        }
+
+        /* 기본적인 페이지 레이아웃 */
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: #b2c7d9;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* 대화창 전체 컨테이너 */
+        .chat-container {
+            width: 100%;
+            max-width: 380px;
+            height: 600px;
+            background-color: #ffffff;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 대화창 스크롤 영역 */
+        .chat-window {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        /* 말풍선과 시간을 감싸는 메시지 컨테이너 */
+        .message {
+            display: flex;
+            align-items: flex-end;
+            /* 말풍선과 시간을 아래쪽으로 정렬 */
+        }
+
+        /* 왼쪽 말풍선 그룹 (상대방) */
+        .message.left {
+            justify-content: flex-start;
+        }
+
+        /* 오른쪽 말풍선 그룹 (나) */
+        .message.right {
+            justify-content: flex-end;
+        }
+
+        /* 말풍선 스타일 */
+        .bubble {
+            max-width: 70%;
+            padding: 10px 15px;
+            border-radius: 15px;
+            word-wrap: break-word;
+        }
+
+        /* 왼쪽 말풍선 색상 및 모양 */
+        .bubble.left {
+            background-color: #ffffff;
+            border: 1px solid #e5e5e5;
+            border-top-left-radius: 5px;
+        }
+
+        /* 오른쪽 말풍선 색상 및 모양 */
+        .bubble.right {
+            background-color: #ffe812;
+            border-top-right-radius: 5px;
+        }
+
+        /* 시간 스타일 */
+        .timestamp {
+            font-size: 11px;
+            color: #888;
+            margin: 0 5px;
+            white-space: nowrap;
+            /* 줄바꿈 방지 */
+        }
+
+        /* 왼쪽 말풍선 옆에 시간 위치 */
+        .message.left .timestamp {
+            order: 2;
+            /* Flexbox 순서 조정 */
+        }
+
+        /* 오른쪽 말풍선 옆에 시간 위치 */
+        .message.right .timestamp {
+            order: -1;
+            /* Flexbox 순서 조정 */
+        }
+    </style>
+</head>
+
+<body>
+    <div class="main-container">
+        <div style="display: flex; flex-direction: column; gap: 20px;">
+            <div>UUID</div>
+            <div>다른곳에서 음성텍스트 </div>
+            <div>보고싶다면 동일한 uuid 를 </div>
+            <div>넣어주고 REDIS 소켓연결 버튼만 누를것 </div>
+            <div><input type="text" name="uuid-span"></input></div>
+            <div><button id="startRedisBtn">REDIS 소켓연결</button></div>
+            <div><button id="startBtn">음성 인식 시작</button> </div>
+            <div><button id="stopBtn">음성 인식 중지</button></div>
+        </div>
+        <div class="chat-container">
+            <div class="chat-header">원본 음성 데이터</div>
+            <div class="chat-window">
+                <div class="message left">
+                    <div class="bubble left">대화아님</div><span class="timestamp">00:00:00</span>
+                </div>
+            </div>
+        </div>
+        <div class="chat-container">
+            <div class="chat-header">레디스(구독) + 웹소켓</div>
+            <div class="chat-window">
+                <div class="message left">
+                    <div class="bubble left">대화아님</div><span class="timestamp">00:00:00</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-container">
+            <div class="chat-header">레디스(가져오기) + http</div>
+            <div class="chat-window">
+                <div class="message left">
+                    <div class="bubble left">대화아님</div><span class="timestamp">00:00:00</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        let socket;
+        let audioContext;
+        let mediaStream;
+        let recorder;
+        let startTime;
+        const timeOptions = {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false
+        };
+
+        const uuid = crypto.randomUUID();
+        document.querySelector('[name="uuid-span"]').value = uuid;
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const startRedisBtn = document.getElementById('startRedisBtn');
+        startBtn.onclick = startListening;
+        stopBtn.onclick = stopListening;
+        startRedisBtn.onclick = startRedisListening;
+
+
+        function startRedisListening() {
+            startRedisBtn.disabled = true;
+            // 레디스에서 데이터 받아오는 웹소켓 연결
+            const redisWsUrl = `ws://${window.location.host}/redis-to-text?uuid=${document.querySelector('[name="uuid-span"]').value.trim()}`;
+            const redisSocket = new WebSocket(redisWsUrl);
+            redisSocket.onopen = () => {
+                console.log('Redis WebSocket 연결 성공!');
+            };
+            redisSocket.onclose = () => {
+                console.log('Redis WebSocket 연결 종료!');
+                stopMicrophone();
+            };
+            redisSocket.onerror = (error) => {
+                console.error('Redis WebSocket 에러:', error);
+            };
+            redisSocket.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                const resultTextarea = document.querySelectorAll('.chat-window')[1];
+                appendMessage(JSON.parse(event.data), document.querySelectorAll('.chat-window')[1]);
+            };
+        }
+
+
+        function startListening() {
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+
+            // 음성 바이너리 데이터 입력후 텍스트 받는 웹소켓 연결
+            const wsUrl = `ws://${window.location.host}/speech-to-text?uuid=${document.querySelector('[name="uuid-span"]').value.trim()}`;
+            socket = new WebSocket(wsUrl);
+
+            socket.onopen = () => {
+                console.log('WebSocket 연결 성공!');
+                startMicrophone();
+                startTime = new Date().getTime();
+            };
+
+            socket.onmessage = (event) => {
+                appendMessage(JSON.parse(event.data), document.querySelectorAll('.chat-window')[0]);
+            };
+
+            socket.onclose = () => {
+                console.log('WebSocket 연결 종료!');
+                stopMicrophone();
+            };
+
+            socket.onerror = (error) => {
+                console.error('WebSocket 에러:', error);
+            };
+        }
+
+        function startMicrophone() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                alert('이 브라우저는 마이크 입력을 지원하지 않습니다.');
+                return;
+            }
+
+            navigator.mediaDevices.getUserMedia({ audio: true })
+                .then(stream => {
+                    mediaStream = stream;
+                    audioContext = new AudioContext({
+                        sampleRate: 16000
+                    });
+                    const source = audioContext.createMediaStreamSource(stream);
+
+                    // 오디오 데이터를 서버로 전송하기 위해 ScriptProcessorNode 사용 (권장되지는 않지만 예제용)
+                    // 최신 브라우저에서는 AudioWorklet 사용을 권장합니다.
+                    recorder = audioContext.createScriptProcessor(4096, 1, 1);
+                    recorder.onaudioprocess = (e) => {
+                        if (socket && socket.readyState === WebSocket.OPEN) {
+                            // Float32Array를 16비트 PCM 바이트 배열로 변환
+                            const pcmData = convertFloat32ToInt16(e.inputBuffer.getChannelData(0));
+                            socket.send(pcmData);
+                        }
+                    };
+                    source.connect(recorder);
+                    recorder.connect(audioContext.destination);
+                    console.log('마이크 스트리밍 시작');
+                })
+                .catch(err => {
+                    console.error('마이크 접근 에러:', err);
+                    alert('마이크 접근에 실패했습니다. 권한을 확인해주세요.');
+                });
+        }
+
+        function stopListening() {
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+
+            if (socket) {
+                socket.close();
+            }
+            stopMicrophone();
+        }
+
+        function stopMicrophone() {
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+            }
+            if (audioContext) {
+                audioContext.close();
+            }
+            if (recorder) {
+                recorder.disconnect();
+            }
+            console.log('마이크 스트리밍 중지');
+        }
+
+        // Float32Array를 16비트 Int16Array로 변환하는 헬퍼 함수
+        function convertFloat32ToInt16(buffer) {
+            let l = buffer.length;
+            let buf = new Int16Array(l);
+            while (l--) {
+                buf[l] = Math.min(1, buffer[l]) * 0x7FFF;
+            }
+            return buf.buffer;
+        }
+
+        let lastTimestamp = 0;
+        function fetchData() {
+            // 마지막 타임스탬프를 쿼리 파라미터로 추가
+            const url = `http://localhost:8080/api/data?lastTimestamp=${lastTimestamp}&uuid=${document.querySelector('[name="uuid-span"]').value.trim()}`;
+            fetch(url)
+                .then(response => response.json())
+                .then(data => {
+                    // 새로운 데이터가 있으면 화면에 추가
+                    data.data.forEach(item => {
+                        appendMessage(JSON.parse(item), document.querySelectorAll('.chat-window')[2]);
+                    });
+                    // 다음 요청을 위해 최신 타임스탬프를 업데이트
+                    lastTimestamp = data.lastTimestamp;
+                })
+                .catch(error => console.error('Error fetching data:', error));
+        }
+        // 1초마다 fetchData 함수 실행 (1000ms)
+        setInterval(fetchData, 1000);
+        // 페이지 로딩 시 초기 데이터 한 번 불러오기
+        fetchData();
+
+
+
+        /*[메세지 화면에 뿌리기]*/
+        function appendMessage(data, chatWindow) {
+            if (data.text) {
+                const partialElement = chatWindow.querySelector(`[data-partial="true"]`);
+                if (partialElement) {
+                    partialElement.querySelector('.bubble.right').innerText = data.text;
+                    partialElement.attributes['data-partial'].value = "false"
+                } else {
+                    const nowTime = (new Date(startTime + (data.result[0].start * 1000))).toLocaleTimeString('ko-KR', timeOptions);
+                    chatWindow.insertAdjacentHTML('beforeend', `<div class="message right" data-partial="false"><span class="timestamp">${nowTime}</span><div class="bubble right">${data.text}</div></div>`);
+                }
+            } else if (data.partial) {
+                // 부분 결과
+                // console.log('Partial Result:', data.partial);
+                const partialElement = chatWindow.querySelector(`[data-partial="true"]`);
+                if (partialElement) {
+                    partialElement.querySelector('.bubble.right').innerText = data.partial;
+                } else {
+                    const nowTime = (new Date(startTime + (data.partial_result[0].start * 1000))).toLocaleTimeString('ko-KR', timeOptions);
+                    chatWindow.insertAdjacentHTML('beforeend', `<div class="message right" data-partial="true"><span class="timestamp">${nowTime}</span><div class="bubble right">${data.partial}</div></div>`);
+                }
+            }
+        }
+
+
+    </script>
+</body>
+
+</html>
